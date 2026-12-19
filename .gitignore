@@ -1,0 +1,19 @@
+# .NET build outputs
+**/bin/
+**/obj/
+artifacts/
+TestResults/
+*.nupkg
+*.snupkg
+
+# Local IDE and user settings
+.vs/
+.idea/
+*.user
+*.suo
+
+# Local environment and diagnostics
+.env
+.env.*
+!.env.example
+*.log
