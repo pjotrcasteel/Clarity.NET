@@ -119,13 +119,16 @@ internal static class SourceReview
                         Owner(ev) + "." + ev.Identifier.ValueText, ev.DescendantTokens(), WithoutBodies(ev), null);
                     break;
                 case BaseFieldDeclarationSyntax field:
+                    IEnumerable<SyntaxToken> fieldHeader = field.Modifiers;
+                    if (field is EventFieldDeclarationSyntax eventField)
+                        fieldHeader = fieldHeader.Append(eventField.EventKeyword);
+                    fieldHeader = fieldHeader.Concat(field.Declaration.Type.DescendantTokens());
                     foreach (var variable in field.Declaration.Variables)
                     {
-                        var signature = field.Modifiers.Concat(field.Declaration.Type.DescendantTokens()).Concat(variable.DescendantTokens());
+                        var signature = fieldHeader.Concat(variable.DescendantTokens());
                         var content = field.AttributeLists.SelectMany(a => a.DescendantTokens()).Concat(signature);
                         var fieldContract = field.Modifiers.Any(SyntaxKind.ConstKeyword) ? content :
-                            field.AttributeLists.SelectMany(a => a.DescendantTokens()).Concat(field.Modifiers)
-                                .Concat(field.Declaration.Type.DescendantTokens()).Append(variable.Identifier);
+                            field.AttributeLists.SelectMany(a => a.DescendantTokens()).Concat(fieldHeader).Append(variable.Identifier);
                         Add(field, "field:" + Owner(field) + "." + variable.Identifier.ValueText,
                             Owner(field) + "." + variable.Identifier.ValueText, content, fieldContract, null);
                     }
@@ -182,7 +185,8 @@ internal static class SourceReview
     {
         var modifiers = node.Modifiers;
         return modifiers.Any(SyntaxKind.PublicKeyword) || modifiers.Any(SyntaxKind.ProtectedKeyword) ||
-            (node.Parent is InterfaceDeclarationSyntax && !modifiers.Any(SyntaxKind.PrivateKeyword)) ||
+            (node.Parent is InterfaceDeclarationSyntax &&
+                !modifiers.Any(SyntaxKind.PrivateKeyword) && !modifiers.Any(SyntaxKind.InternalKeyword)) ||
             node is EnumMemberDeclarationSyntax;
     }
 

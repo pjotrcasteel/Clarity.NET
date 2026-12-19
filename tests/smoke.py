@@ -35,6 +35,8 @@ with tempfile.TemporaryDirectory() as tmp:
     put(repo, "Engine.cs", "namespace Demo;\npublic class Engine {\n public int Calculate(int x) { return x; }\n public int Stable(string x) => x.Length;\n public int Count { get; set; }\n}\n")
     put(repo, "Deleted.cs", "public class RemovedType { public void Gone() {} }\n")
     put(repo, "Old name.cs", "namespace Demo;\npublic class Renamed { public void Keep() {} }\n")
+    put(repo, "Signals.cs", "public class Signals { public System.Action ToEvent; public event System.Action ToField; }")
+    put(repo, "Interface.cs", "public interface IExample { internal int Hidden(); int Visible(); }")
     commit(repo, "Baseline")
     assert "0 C# changes" in review(repo)
     # A later baseline commit should not appear as a feature-side deletion.
@@ -48,6 +50,8 @@ with tempfile.TemporaryDirectory() as tmp:
     git(repo, "mv", "Old name.cs", "New name.cs")
 
     put(repo, "Added.cs", "public class NewType { public void AddedMethod() {} }\n")
+    put(repo, "Signals.cs", "public class Signals { public event System.Action ToEvent; public System.Action ToField; }")
+    put(repo, "Interface.cs", "public interface IExample { internal long Hidden(); long Visible(); }")
     put(repo, "notes.md", "Not analysed")
     commit(repo, "Feature")
     out = review(repo)
@@ -57,6 +61,14 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "Changed: Demo.Engine.Count" in out and "Removed: RemovedType.Gone()" in out, out
     assert "Added: NewType.AddedMethod()" in out and "Old name.cs -> New name.cs" in out, out
     assert "Other (not analysed): A notes.md" in out and "Stable" not in out, out
+    # Field-like events are distinct contract declarations in both directions.
+    assert "Changed: Signals.ToEvent" in out and "Changed: Signals.ToField" in out, out
+    assert "- public System . Action ToEvent" in out and "+ public event System . Action ToEvent" in out, out
+    assert "- public event System . Action ToField" in out and "+ public System . Action ToField" in out, out
+    # Explicitly internal interface members are not implicit public members.
+    assert "Changed: IExample.Hidden()" in out and "Changed: IExample.Visible()" in out, out
+    assert "internal int Hidden" not in out and "internal long Hidden" not in out, out
+    assert "- int Visible" in out and "+ long Visible" in out, out
     put(repo, "untracked.cs", "INVALID!!!")
     put(repo, "Engine.cs", "INVALID!!!")
     git(repo, "add", "Engine.cs")

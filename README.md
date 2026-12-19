@@ -8,15 +8,27 @@ Clarity compares a .NET pull request's committed C# sources to a Git baseline an
 
 Requires Git and .NET 10. Download the candidate package and matching SHA-256/revision files from the verified PR workflow artifact, or use the package provided by the orchestrator. Extract into a directory named `packages`.
 
+From the directory containing `packages`, verify the package hash first:
+
 ```powershell
-Get-FileHash .\packages\Clarity.Cli.0.1.0-alpha.1.nupkg -Algorithm SHA256
-dotnet tool install Clarity.Cli --global --version 0.1.0-alpha.1 --add-source .\packages
-cd C:\path\to\your\repository
-clarity review --against main
-dotnet tool uninstall Clarity.Cli --global
+$packages = (Resolve-Path .\packages).Path
+Get-FileHash "$packages\Clarity.Cli.0.1.0-alpha.1.nupkg" -Algorithm SHA256
 ```
 
-Compare the displayed hash with SHA256SUMS.txt before installing. To evaluate again, reinstall from the approved artifact (for subsequent versions, use `dotnet tool update` with that exact version and source).
+Compare the displayed hash with SHA256SUMS.txt before continuing. Install into a unique temporary directory using only the verified local package source:
+
+```powershell
+$toolPath = Join-Path $env:TEMP ("clarity-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $toolPath | Out-Null
+$config = Join-Path $toolPath "NuGet.Config"
+'<configuration><packageSources><clear/></packageSources></configuration>' | Set-Content -Encoding utf8 $config
+dotnet tool install Clarity.Cli --tool-path $toolPath --version 0.1.0-alpha.1 --configfile $config --add-source $packages
+cd C:\path\to\your\repository
+& (Join-Path $toolPath "clarity.exe") review --against main
+dotnet tool uninstall Clarity.Cli --tool-path $toolPath
+```
+
+For another candidate, repeat with its exact version and SHA-256 in a fresh temporary directory.
 
 The report compares the unique merge base of the selected ref and HEAD with committed HEAD. This excludes changes only on the baseline and all staged, unstaged and untracked changes; dirty working trees are explicitly flagged. Both comparison commits are printed. Git-detected renames, additions and deletions are included. Other file types are listed but not analysed.
 
