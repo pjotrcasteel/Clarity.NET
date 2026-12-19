@@ -8,8 +8,8 @@ Applies to all contributors and agent roles. Product owner: Pjotr Casteel.
 
 1. Inspect the repository, exact baseline and relevant instructions. Agree with the owner on one user problem, smallest useful scope, acceptance criteria and explicit non-goals before implementation.
 2. The orchestrator coordinates; the builder implements on a dedicated branch with focused changes; the independent reviewer evaluates the actual diff and exact-head evidence without modifying the implementation.
-3. The builder addresses findings and supplies a reproducible installable candidate. Review the revised head when changes invalidate prior evidence.
-4. The orchestrator provides the candidate, installation/update/uninstall instructions, a short acceptance experiment and known limitations. The owner personally tests usefulness and decides to accept, revise, remove or stop.
+3. The builder addresses findings and supplies verification evidence for all changes. For product increments, the builder also supplies a reproducible installable candidate. Review the revised head when changes invalidate prior evidence.
+4. The orchestrator provides the evidence and known limitations for all changes. For product increments, the orchestrator also provides the candidate, installation/update/uninstall instructions and a short acceptance experiment so the owner can personally test usefulness. The owner decides to accept, revise, remove or stop.
 5. Merge, tag, public package publication and further iteration require explicit owner authorization. Technical readiness is not product acceptance. Never automatically start the next iteration.
 
 ## Engineering rules

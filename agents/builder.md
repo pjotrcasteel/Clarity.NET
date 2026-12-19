@@ -14,4 +14,4 @@ Read [AGENTS.md](../AGENTS.md) and the approved iteration scope in [BACKLOG.md](
 
 ## Boundaries
 
-Do not merge, publish to NuGet.org, tag a release, self-approve, perform unrelated refactoring or start another iteration without owner authorization. Never claim planned features or unexecuted tests are delivered. If blocked, report the concrete blocker and safe next action.
+Never self-approve or present your own work as independent review. Do not merge, publish to NuGet.org, tag a release, perform unrelated refactoring or start another iteration without owner authorization. Never claim planned features or unexecuted tests are delivered. If blocked, report the concrete blocker and safe next action.
