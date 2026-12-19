@@ -2,17 +2,33 @@
 
 Make AI-assisted software easier for humans to understand, review and maintain.
 
-Clarity.NET aims to help developers understand meaningful code changes, challenge unnecessary complexity and eventually help information analysts understand business behaviour through source-linked evidence, not generated documentation volume.
+## First experiment: 0.1.0-alpha.1
 
-## First experiment
+Clarity compares a .NET pull request's committed C# sources to a Git baseline and reports changed declarations, declared public/protected surface and basic method complexity deltas with file and line evidence. No AI, project compilation, or external analysis service is required.
 
-The proposed first installable release, `0.1.0-alpha.1`, will answer one question: **does Clarity help a developer understand a .NET pull request faster than a Git diff alone?**
+Requires Git and .NET 10. Download the candidate package and matching SHA-256/revision files from the verified PR workflow artifact, or use the package provided by the orchestrator. Extract into a directory named `packages`.
 
-See [BACKLOG.md](BACKLOG.md) for the proposed scope and acceptance experiment. No executable product exists yet.
+```powershell
+Get-FileHash .\packages\Clarity.Cli.0.1.0-alpha.1.nupkg -Algorithm SHA256
+dotnet tool install Clarity.Cli --global --version 0.1.0-alpha.1 --add-source .\packages
+cd C:\path\to\your\repository
+clarity review --against main
+dotnet tool uninstall Clarity.Cli --global
+```
+
+Compare the displayed hash with SHA256SUMS.txt before installing. To evaluate again, reinstall from the approved artifact (for subsequent versions, use `dotnet tool update` with that exact version and source).
+
+The report compares the unique merge base of the selected ref and HEAD with committed HEAD. This excludes changes only on the baseline and all staged, unstaged and untracked changes; dirty working trees are explicitly flagged. Both comparison commits are printed. Git-detected renames, additions and deletions are included. Other file types are listed but not analysed.
+
+**Limits:** syntax-level only, not a semantic/behavioural equivalence test or a compatibility guarantee. Public/protected means declared modifiers (plus implicit interface and enum members), not effective accessibility. Declaration identity is syntax-based and file-local; signature changes or cross-file moves may appear as removals/additions. Method complexity is 1 plus the number of selected decision syntax nodes (including nested function decisions); abstract/bodyless methods are 0. Imports are tracked; comments, trivia and non-declaration code such as assembly attributes are outside the analysis. Conditional/directive-bearing files, syntax errors, unsupported encoding/modes, ambiguous identities and top-level statements are reported as incomplete. Exit codes: 0 means the stated analysis completed; 1 means invalid usage or fatal Git/input error; 2 means incomplete C# analysis. A zero exit code does not establish correctness.
+
+To build and smoke-test a local candidate from a clean checkout, run `python tests/candidate.py <exact-commit-sha>` (.NET 10 and Python 3 required). This packs the tool, records its revision/checksum, installs to a temporary directory, runs Git fixtures and uninstalls it.
+
+See [BACKLOG.md](BACKLOG.md) for the acceptance experiment.
 
 ## How we work
 
-Small, independently useful increments; local-first analysis; no mandatory AI provider; concise evidence-backed documentation. The product owner tests each candidate and determines what happens next. We prefer simple solutions and will remove features that do not earn their place.
+Small, independently useful increments; local-first analysis; no mandatory AI provider; concise evidence-backed documentation. The product owner tests each candidate and determines what happens next.
 
 Three roles support this workflow:
 
@@ -20,6 +36,6 @@ Three roles support this workflow:
 - [Builder](agents/builder.md): implement, test and package.
 - [Independent reviewer](agents/reviewer.md): challenge changes and verify evidence.
 
-See [AGENTS.md](AGENTS.md) for the shared working agreement and [CHANGELOG.md](CHANGELOG.md) for release history.
+See [AGENTS.md](AGENTS.md) for the working agreement and [CHANGELOG.md](CHANGELOG.md) for release history.
 
 MIT licensed. The project is independent of EngineeringOS and any AI provider.
