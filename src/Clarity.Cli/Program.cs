@@ -48,11 +48,17 @@ internal static class Program
 
             bool dirty = Git.Bytes("status", "--porcelain=v1", "--untracked-files=normal").Length != 0;
             var report = new ReviewReport(head, bases[0], reference, target, dirty);
+            var oldProjects = Git.ProjectFiles(bases[0]);
+            var newProjects = Git.ProjectFiles(head);
             foreach (var change in Git.Changes(bases[0], head))
             {
                 bool oldCsharp = change.OldMode != "000000" && IsCsharp(change.OldPath);
                 bool newCsharp = change.NewMode != "000000" && IsCsharp(change.NewPath);
-                var file = new FileReview(change, oldCsharp || newCsharp);
+                Area? oldArea = oldCsharp ? FileReview.Classify(change.OldPath, oldProjects) : null;
+                Area? newArea = newCsharp ? FileReview.Classify(change.NewPath, newProjects) : null;
+                var area = oldArea.HasValue && newArea.HasValue && oldArea != newArea
+                    ? Area.Unknown : newArea ?? oldArea ?? Area.Unknown;
+                var file = new FileReview(change, oldCsharp || newCsharp, area);
                 report.Files.Add(file);
                 if (!file.Csharp) continue;
 
@@ -107,6 +113,10 @@ internal static class Git
             throw new InvalidOperationException($"git {args[0]} failed: {error.Result.Trim()}");
         return output.ToArray();
     }
+
+    internal static string[] ProjectFiles(string revision) =>
+        Text("ls-tree", "-r", "--full-tree", "--name-only", "-z", revision, "--").Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            .Where(p => p.Contains('/') && p.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)).ToArray();
 
     internal static List<Change> Changes(string baseline, string head)
     {

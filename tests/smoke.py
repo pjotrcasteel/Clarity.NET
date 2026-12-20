@@ -108,6 +108,30 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "Usage:" in call(repo, [str(tool), "review", "--against", "main", "--html"], 1)
     html.unlink()
 
+    # Committed project locations supplement path inference; dotted names alone are not evidence.
+    git(repo, "branch", "area-base")
+    put(repo, "Example.Runtime/Example.Runtime.csproj", "<Project/>")
+    put(repo, "Example.Runtime/Application/Handler.cs", "public class Handler {}")
+    put(repo, "Example.Runtime/Checks/Checks.Tests.csproj", "<Project/>")
+    put(repo, "Example.Runtime/Checks/Fixture.cs", "public class Fixture {}")
+    put(repo, "Other.Dotted/WithoutProject.cs", "public class WithoutProject {}")
+    put(repo, "Mixed/Runtime.csproj", "<Project/>")
+    put(repo, "Mixed/Runtime.Tests.csproj", "<Project/>")
+    put(repo, "Mixed/Unknown.cs", "public class Unknown {}")
+    commit(repo, "Project layout")
+    areas = call(repo, [str(tool), "review", "--against", "area-base", "--details"])
+    assert "A Example.Runtime/Application/Handler.cs (Likely production)" in areas, areas
+    assert "A Example.Runtime/Checks/Fixture.cs (Likely test)" in areas, areas
+    assert "A Other.Dotted/WithoutProject.cs (Unclassified)" in areas, areas
+    assert "A Mixed/Unknown.cs (Unclassified)" in areas, areas
+    from_subdirectory = call(repo / "Example.Runtime", [str(tool), "review", "--against", "area-base", "--details"])
+    assert "A Example.Runtime/Application/Handler.cs (Likely production)" in from_subdirectory, from_subdirectory
+    git(repo, "branch", "layout-base")
+    git(repo, "mv", "Example.Runtime/Application/Handler.cs", "Other.Dotted/Handler.cs")
+    commit(repo, "Cross area rename")
+    renamed = call(repo, [str(tool), "review", "--against", "layout-base", "--details"])
+    assert "Example.Runtime/Application/Handler.cs -> Other.Dotted/Handler.cs (Unclassified)" in renamed, renamed
+
     # malformed syntax, conditional code, ambiguity and binary input cannot pass as complete
     put(repo, "Malformed.cs", "class {")
     put(repo, "Conditional.cs", "#if FEATURE\npublic class Hidden {}\n#endif\n")

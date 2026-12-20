@@ -24,21 +24,23 @@ with tempfile.TemporaryDirectory() as temp:
     call(repo, "git", "config", "user.name", "Synthetic Fixture")
     call(repo, "git", "config", "user.email", "fixture@example.invalid")
     call(repo, "git", "config", "core.autocrlf", "false")
-    put(repo, "src/Runtime/Session.cs", "public class Session { public void Start() {} }")
-    put(repo, "src/Runtime/Transaction.cs", "public class Transaction { public void Release() {} }")
-    put(repo, "src/Runtime/Coordinator.cs", """internal class Coordinator {
+    put(repo, "Acme.Runtime/Application/Session.cs", "public class Session { public void Start() {} }")
+    put(repo, "Acme.Runtime/Transactions/Transaction.cs", "public class Transaction { public void Release() {} }")
+    put(repo, "Acme.Runtime/Transactions/Coordinator.cs", """internal class Coordinator {
     public Coordinator(int id) {}
     public void Begin(bool x, bool y, bool z) { if (x) {}; if (y) {}; if (z) {}; }
     public void Commit(bool x, bool y) { if (x) {}; if (y) {}; }
     public void Overload(int x) {}
     public void Overload(string x) {}
 }""")
-    put(repo, "tests/Runtime.Tests/TransactionTests.cs", "public class TransactionTests { public void Helper() {} public void Fake() {} }")
+    put(repo, "Acme.Runtime.Tests/TransactionTests.cs", "public class TransactionTests { public void Helper() {} public void Fake() {} }")
+    put(repo, "Acme.Runtime/Acme.Runtime.csproj", "<Project/>")
+    put(repo, "Acme.Runtime.Tests/Acme.Runtime.Tests.csproj", "<Project/>")
     commit(repo, "Baseline")
     call(repo, "git", "switch", "-c", "experiment")
-    put(repo, "src/Runtime/Session.cs", "public class Session { public void Start() {} public void BeginRoot() {} }")
-    put(repo, "src/Runtime/Transaction.cs", "public class Transaction { public void Release() { int x = 1; } public object GetHandle() => new object(); }")
-    put(repo, "src/Runtime/Coordinator.cs", """internal class Coordinator {
+    put(repo, "Acme.Runtime/Application/Session.cs", "public class Session { public void Start() {} public void BeginRoot() {} }")
+    put(repo, "Acme.Runtime/Transactions/Transaction.cs", "public class Transaction { public void Release() { int x = 1; } public object GetHandle() => new object(); }")
+    put(repo, "Acme.Runtime/Transactions/Coordinator.cs", """internal class Coordinator {
     private bool rollbackOnly;
     private bool confirmation;
     public Coordinator(int id, bool independent) {}
@@ -48,9 +50,9 @@ with tempfile.TemporaryDirectory() as temp:
     public void Overload(long x) {}
     public void Overload(string x) {}
 }""")
-    put(repo, "tests/Runtime.Tests/TransactionTests.cs", "public class TransactionTests { public void Helper() { int x=1; } public void Fake() { int x=2; } " +
+    put(repo, "Acme.Runtime.Tests/TransactionTests.cs", "public class TransactionTests { public void Helper() { int x=1; } public void Fake() { int x=2; } " +
         " ".join(f"public void Scenario{i}() {{}}" for i in range(1, 8)) + " }")
-    put(repo, "src/Runtime/Runtime.csproj", "<Project/>")
+    put(repo, "Acme.Runtime/Acme.Runtime.csproj", "<Project><PropertyGroup/></Project>")
     put(repo, "README.md", "Example change")
     commit(repo, "Transaction-shaped change")
 

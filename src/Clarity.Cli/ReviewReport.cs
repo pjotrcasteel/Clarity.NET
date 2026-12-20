@@ -65,7 +65,7 @@ internal sealed record Correlation(Evidence Removed, Evidence Added)
     }
 }
 
-internal sealed class FileReview(Change change, bool csharp)
+internal sealed class FileReview(Change change, bool csharp, Area area)
 {
     internal Change Change { get; } = change;
     internal bool Csharp { get; } = csharp;
@@ -73,23 +73,31 @@ internal sealed class FileReview(Change change, bool csharp)
     internal List<Correlation> Correlations { get; } = [];
     internal List<string> Warnings { get; } = [];
     internal string Path => Change.OldPath == Change.NewPath ? Change.NewPath : $"{Change.OldPath} -> {Change.NewPath}";
-    internal Area Area
-    {
-        get
-        {
-            var oldArea = Classify(Change.OldPath);
-            var newArea = Classify(Change.NewPath);
-            return oldArea == newArea ? oldArea : Area.Unknown;
-        }
-    }
+    internal Area Area { get; } = area;
 
-    static Area Classify(string path)
+    internal static Area Classify(string path, IReadOnlyList<string> projects)
     {
         string[] segments = path.Split('/');
         bool Has(string value) => segments.Any(s => s.Equals(value, StringComparison.OrdinalIgnoreCase));
-        if (Has("test") || Has("tests") || segments.Any(s => s.EndsWith(".Tests", StringComparison.OrdinalIgnoreCase) ||
-                s.EndsWith(".Tests.cs", StringComparison.OrdinalIgnoreCase) || s.EndsWith("Tests.cs", StringComparison.OrdinalIgnoreCase)))
+        static bool TestName(string name) =>
+            name.Equals("test", StringComparison.OrdinalIgnoreCase) || name.Equals("tests", StringComparison.OrdinalIgnoreCase) ||
+            name.EndsWith(".Test", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".Tests", StringComparison.OrdinalIgnoreCase);
+        if (segments.Any(TestName) || segments[^1].EndsWith("Tests.cs", StringComparison.OrdinalIgnoreCase))
             return Area.Test;
+
+        // A committed project below the repository root is evidence for a likely project area.
+        // Do not assume its compile items, and use only the nearest containing project directory.
+        var candidates = projects.Select(p => (Path: p, Directory: p[..(p.LastIndexOf('/') + 1)]))
+            .Where(p => path.StartsWith(p.Directory, StringComparison.Ordinal))
+            .OrderByDescending(p => p.Directory.Length).ToList();
+        if (candidates.Count != 0)
+        {
+            var nearest = candidates.Where(p => p.Directory == candidates[0].Directory)
+                .Select(p => TestName(System.IO.Path.GetFileNameWithoutExtension(p.Path)) ? Area.Test : Area.Production)
+                .Distinct().ToList();
+            return nearest.Count == 1 ? nearest[0] : Area.Unknown;
+        }
+
         return Has("src") || Has("source") ? Area.Production : Area.Unknown;
     }
 
@@ -127,7 +135,7 @@ internal sealed class ReviewReport(string head, string baseline, string referenc
         yield return $"Comparison: committed HEAD {head} against merge base {baseline} (ref {reference} at {target}).";
         yield return "Scope: C# source-level analysis; no compilation or behavioural proof. Local edits excluded.";
         if (dirty) yield return "Warning: local changes exist and are NOT included.";
-        yield return "Area classification is a path-based inference, not project or test discovery.";
+        yield return "Area classification uses paths and committed project locations; not compile-item or test discovery.";
     }
 
     internal string Counts() =>
