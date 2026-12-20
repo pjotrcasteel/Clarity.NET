@@ -2,7 +2,7 @@
 
 ## Authorized — first experiment, pending product acceptance
 
-**Candidate version:** `0.1.0-alpha.1`
+**Candidate version:** `0.1.0-alpha.2`
 
 **User problem:** AI-assisted PRs are difficult to understand quickly.
 
@@ -14,6 +14,7 @@
 - Compare a chosen Git baseline with the current changes; make the comparison scope explicit.
 - Report changed C# classes/methods, public contract changes and basic complexity deltas with relevant file/line references.
 - Provide concise terminal output and an installable prerelease package. Surface unsupported/incomplete analysis rather than silently guessing.
+- Feedback from alpha.1: separate likely tests from production, avoid misleading public API counts, prioritize key changes, correlate possible signature changes and keep full evidence behind optional terminal detail or expandable standalone HTML.
 
 Target command: `clarity review --against main`.
 

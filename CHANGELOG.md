@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased — 0.1.0-alpha.1 candidate
+## Unreleased — 0.1.0-alpha.2 candidate
+
+- Concise prioritized review overview and standalone HTML with expandable evidence.
+- Conservative production/test classification and source-level effective public visibility.
+- Explicitly uncertain signature-change correlations and reduced complexity noise.
+- Synthetic transaction-shaped workflow, accessibility and HTML escaping regression fixtures.
+
+Pending independent review and owner usefulness evaluation. No stable release or public NuGet publication.
+
+## 0.1.0-alpha.1 candidate
 
 - Local Git/Roslyn CLI with committed merge-base comparison.
 - Source-linked C# declaration and declared public/protected surface changes, with basic method complexity deltas.

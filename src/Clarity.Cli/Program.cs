@@ -10,16 +10,32 @@ internal static class Program
     static int Main(string[] args)
     {
         Console.OutputEncoding = new UTF8Encoding(false);
+        const string usage = "Usage: clarity review --against <git-ref> [--details] [--html <new-path>]";
         if (args is ["--help"] or ["-h"])
         {
-            Console.WriteLine("clarity review --against <git-ref>\nCompare committed HEAD with the merge base of the specified ref. Local edits are excluded.");
+            Console.WriteLine(usage + "\nCompare committed HEAD with the merge base of the specified ref. Local edits are excluded.");
             return 0;
         }
 
-        if (args is not ["review", "--against", var reference] || string.IsNullOrWhiteSpace(reference))
+        if (args.Length < 3 || args[0] != "review" || args[1] != "--against" || string.IsNullOrWhiteSpace(args[2]))
         {
-            Console.Error.WriteLine("Usage: clarity review --against <git-ref>");
+            Console.Error.WriteLine(usage);
             return 1;
+        }
+        string reference = args[2];
+        bool details = false;
+        string? htmlPath = null;
+        for (int i = 3; i < args.Length; i++)
+        {
+            if (args[i] == "--details" && !details) details = true;
+            else if (args[i] == "--html" && htmlPath is null && i + 1 < args.Length &&
+                !string.IsNullOrWhiteSpace(args[i + 1]) && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                htmlPath = args[++i];
+            else
+            {
+                Console.Error.WriteLine(usage);
+                return 1;
+            }
         }
 
         try
@@ -30,47 +46,37 @@ internal static class Program
             if (bases.Length != 1)
                 throw new InvalidOperationException("No unique merge base. Choose a baseline with a single common ancestor.");
 
-            Console.WriteLine($"Comparison: committed HEAD {head} against merge base {bases[0]} (ref {Display(reference)} at {target}).");
-            Console.WriteLine("Scope: C# source declarations and method decision counts; no compilation or behavioural proof.");
-            Console.WriteLine("Working tree, staging area and untracked files are excluded.");
-            if (Git.Bytes("status", "--porcelain=v1", "--untracked-files=normal").Length != 0)
-                Console.WriteLine("Warning: local changes exist and are NOT included.");
-
-            var changes = Git.Changes(bases[0], head);
-            int inspected = 0, incomplete = 0, other = 0;
-            foreach (var change in changes)
+            bool dirty = Git.Bytes("status", "--porcelain=v1", "--untracked-files=normal").Length != 0;
+            var report = new ReviewReport(head, bases[0], reference, target, dirty);
+            foreach (var change in Git.Changes(bases[0], head))
             {
                 bool oldCsharp = change.OldMode != "000000" && IsCsharp(change.OldPath);
                 bool newCsharp = change.NewMode != "000000" && IsCsharp(change.NewPath);
-                string path = Display(change.OldPath == change.NewPath ? change.NewPath : $"{change.OldPath} -> {change.NewPath}");
-                if (!oldCsharp && !newCsharp)
-                {
-                    other++;
-                    Console.WriteLine($"Other (not analysed): {change.Status} {path}");
-                    continue;
-                }
+                var file = new FileReview(change, oldCsharp || newCsharp);
+                report.Files.Add(file);
+                if (!file.Csharp) continue;
 
-                inspected++;
-                Console.WriteLine($"\n{change.Status} {path}");
                 try
                 {
                     string? before = oldCsharp ? Git.Source(change.OldMode, change.OldBlob) : null;
                     string? after = newCsharp ? Git.Source(change.NewMode, change.NewBlob) : null;
-                    if (!SourceReview.Report(before, after, change.OldPath, change.NewPath))
-                        incomplete++;
+                    SourceReview.Analyze(before, after, file);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or DecoderFallbackException)
                 {
-                    Console.WriteLine($"  INCOMPLETE: {Display(ex.Message)}");
-                    incomplete++;
+                    file.Warnings.Add(ex.Message);
                 }
             }
 
-            Console.WriteLine($"\nSummary: {inspected} C# changes inspected, {incomplete} incomplete; {other} other changes excluded.");
-            if (incomplete > 0) Console.WriteLine("Analysis incomplete; consult the Git diff for omitted details.");
-            return incomplete > 0 ? 2 : 0;
+            report.WriteTerminal(details);
+            if (htmlPath is not null)
+            {
+                report.WriteHtml(htmlPath);
+                Console.WriteLine($"HTML report: {Display(Path.GetFullPath(htmlPath))}");
+            }
+            return report.Incomplete > 0 ? 2 : 0;
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or DecoderFallbackException or IOException)
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or DecoderFallbackException or IOException or UnauthorizedAccessException or ArgumentException)
         {
             Console.Error.WriteLine($"Error: {Display(ex.Message)}");
             return 1;

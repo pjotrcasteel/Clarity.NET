@@ -2,9 +2,9 @@
 
 Make AI-assisted software easier for humans to understand, review and maintain.
 
-## First experiment: 0.1.0-alpha.1
+## First experiment: 0.1.0-alpha.2
 
-Clarity compares a .NET pull request's committed C# sources to a Git baseline and reports changed declarations, declared public/protected surface and basic method complexity deltas with file and line evidence. No AI, project compilation, or external analysis service is required.
+Clarity compares a .NET pull request's committed C# sources to a Git baseline and reports changed declarations, source-level effective public visibility and basic method complexity deltas with file and line evidence. No AI, project compilation, or external analysis service is required.
 
 Requires Git and .NET 10. Download the candidate package and matching SHA-256/revision files from the verified PR workflow artifact, or use the package provided by the orchestrator. Extract into a directory named `packages`.
 
@@ -12,7 +12,7 @@ From the directory containing `packages`, verify the package hash first:
 
 ```powershell
 $packages = (Resolve-Path .\packages).Path
-Get-FileHash "$packages\Clarity.Cli.0.1.0-alpha.1.nupkg" -Algorithm SHA256
+Get-FileHash "$packages\Clarity.Cli.0.1.0-alpha.2.nupkg" -Algorithm SHA256
 ```
 
 Compare the displayed hash with SHA256SUMS.txt before continuing. Install into a unique temporary directory using only the verified local package source:
@@ -22,17 +22,22 @@ $toolPath = Join-Path $env:TEMP ("clarity-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $toolPath | Out-Null
 $config = Join-Path $toolPath "NuGet.Config"
 '<configuration><packageSources><clear/></packageSources></configuration>' | Set-Content -Encoding utf8 $config
-dotnet tool install Clarity.Cli --tool-path $toolPath --version 0.1.0-alpha.1 --configfile $config --add-source $packages
+dotnet tool install Clarity.Cli --tool-path $toolPath --version 0.1.0-alpha.2 --configfile $config --add-source $packages
 cd C:\path\to\your\repository
 & (Join-Path $toolPath "clarity.exe") review --against main
+$report = Join-Path $toolPath "clarity-review.html"
+& (Join-Path $toolPath "clarity.exe") review --against main --html $report
+Invoke-Item $report
 dotnet tool uninstall Clarity.Cli --tool-path $toolPath
 ```
+
+The default terminal report shows compact counts and up to five review signals plus up to five possible signature-change correlations. Add `--details` to print all evidence; `--html <new-path>` creates the same report as a standalone HTML file with expandable evidence by file. The report never overwrites an existing file; choose a different path for another run. HTML includes local source-derived signatures and paths; keep it private if the repository is private. No network service is used.
 
 For another candidate, repeat with its exact version and SHA-256 in a fresh temporary directory.
 
 The report compares the unique merge base of the selected ref and HEAD with committed HEAD. This excludes changes only on the baseline and all staged, unstaged and untracked changes; dirty working trees are explicitly flagged. Both comparison commits are printed. Git-detected renames, additions and deletions are included. Other file types are listed but not analysed.
 
-**Limits:** syntax-level only, not a semantic/behavioural equivalence test or a compatibility guarantee. Public/protected means declared modifiers (plus implicit interface and enum members), not effective accessibility. Declaration identity is syntax-based and file-local; signature changes or cross-file moves may appear as removals/additions. Method complexity is 1 plus the number of selected decision syntax nodes (including nested function decisions); abstract/bodyless methods are 0. Imports are tracked; comments, trivia and non-declaration code such as assembly attributes are outside the analysis. Conditional/directive-bearing files, syntax errors, unsupported encoding/modes, ambiguous identities and top-level statements are reported as incomplete. Exit codes: 0 means the stated analysis completed; 1 means invalid usage or fatal Git/input error; 2 means incomplete C# analysis. A zero exit code does not establish correctness.
+**Limits:** syntax-level only, not a semantic/behavioural equivalence test or a compatibility guarantee. Likely test files are inferred from test/tests path segments, .Tests directories or *Tests.cs filenames; remaining src/source paths are likely production; everything else (including classification-changing renames) is unclassified. This is not test/project discovery. Production counts exclude test and unclassified files. Tracked changes include imports, not only declarations. Public visibility is inferred from access modifiers and containing types; hidden containers are excluded. Protected access, omitted partial accessibility and unresolved interface declarations are marked uncertain when relevant, not counted as public surface. Only changed files are analysed: other partial declarations, compilation and external derivability are not resolved. A unique method family removed/added within one file is a possible signature change, not a confirmed match; overload ambiguities and cross-file moves are not correlated. Raw evidence retains separate additions/removals. Priority ordering is a heuristic based on visible surface and complexity increases, not a defect or business-impact claim. Method complexity is 1 plus the number of selected decision syntax nodes (including nested function decisions); abstract/bodyless methods are 0. Imports are tracked; comments, trivia and non-declaration code such as assembly attributes are outside the analysis. Conditional/directive-bearing files, syntax errors, unsupported encoding/modes, ambiguous identities and top-level statements are reported as incomplete. Exit codes: 0 means the stated analysis completed; 1 means invalid usage or fatal Git/input error; 2 means incomplete C# analysis. A zero exit code does not establish correctness.
 
 To build and smoke-test a local candidate from a clean checkout, run `python tests/candidate.py <exact-commit-sha>` (.NET 10 and Python 3 required). This packs the tool, records its revision/checksum, installs to a temporary directory, runs Git fixtures and uninstalls it.
 
