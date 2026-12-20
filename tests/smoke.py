@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as tmp:
     put(repo, "Deleted.cs", "public class RemovedType { public void Gone() {} }\n")
     put(repo, "Old name.cs", "namespace Demo;\npublic class Renamed { public void Keep() {} }\n")
     put(repo, "Signals.cs", "public class Signals { public System.Action ToEvent; public event System.Action ToField; }")
-    put(repo, "Interface.cs", "public interface IExample { internal int Hidden(); int Visible(); }")
+    put(repo, "Interface.cs", "public interface IExample { internal int Hidden(); int Visible(); } public interface ISecond { static ISecond() { } }")
     commit(repo, "Baseline")
     assert "0 C# changes" in review(repo)
     # A later baseline commit should not appear as a feature-side deletion.
@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     put(repo, "Added.cs", "public class NewType { public void AddedMethod() {} }\n")
     put(repo, "Signals.cs", "public class Signals { public event System.Action ToEvent; public System.Action ToField; }")
-    put(repo, "Interface.cs", "public interface IExample { internal long Hidden(); long Visible(); }")
+    put(repo, "Interface.cs", "public interface IExample { internal long Hidden(); long Visible(); static IExample() { } } public interface ISecond { }")
     put(repo, "notes.md", "Not analysed")
     commit(repo, "Feature")
     out = review(repo)
@@ -70,6 +70,13 @@ with tempfile.TemporaryDirectory() as tmp:
     hidden = out.split("Changed: IExample.Hidden()", 1)[1].split("Changed: IExample.Visible()", 1)[0]
     assert "Effective public surface" not in hidden and "internal long Hidden" in hidden, out
     assert "- int Visible" in out and "+ long Visible" in out, out
+    # Static interface constructors are implementation details, not implicit public members.
+    constructor = out.split("Added: IExample.static IExample()", 1)[1]
+    constructor = constructor.split("\n\n", 1)[0]
+    assert "Public visibility: absent -> Hidden" in constructor, out
+    constructor = out.split("Removed: ISecond.static ISecond()", 1)[1]
+    constructor = constructor.split("\n\n", 1)[0]
+    assert "Public visibility: Hidden -> absent" in constructor, out
     put(repo, "untracked.cs", "INVALID!!!")
     put(repo, "Engine.cs", "INVALID!!!")
     git(repo, "add", "Engine.cs")

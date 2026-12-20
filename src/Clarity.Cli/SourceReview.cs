@@ -179,6 +179,8 @@ internal static class SourceReview
     static Exposure DeclaredExposure(MemberDeclarationSyntax node)
     {
         var modifiers = node.Modifiers;
+        if (node is ConstructorDeclarationSyntax && modifiers.Any(SyntaxKind.StaticKeyword))
+            return Exposure.Hidden;
         if (modifiers.Any(SyntaxKind.PrivateKeyword) || modifiers.Any(SyntaxKind.FileKeyword))
             return Exposure.Hidden;
         if (modifiers.Any(SyntaxKind.ProtectedKeyword))
