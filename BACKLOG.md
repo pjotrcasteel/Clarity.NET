@@ -2,7 +2,7 @@
 
 ## Authorized — first experiment, pending product acceptance
 
-**Candidate version:** `0.1.0-alpha.2`
+**Candidate version:** `0.1.0-alpha.3`
 
 **User problem:** AI-assisted PRs are difficult to understand quickly.
 
@@ -17,6 +17,8 @@
 - Feedback from alpha.1: separate likely tests from production, avoid misleading public API counts, prioritize key changes, correlate possible signature changes and keep full evidence behind optional terminal detail or expandable standalone HTML.
 
 Target command: `clarity review --against main`.
+
+- Feedback from alpha.2: make the HTML a human-readable implementation overview grouped by evidence-connected relationships; show concrete changed calls, conditions, source dependencies and likely test references with explicit unknowns and full evidence drilldown.
 
 ### Acceptance experiment
 

@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased — 0.1.0-alpha.2 candidate
+## Unreleased — 0.1.0-alpha.3 candidate
+
+- Bounded Roslyn source binding over committed project files and literal project references.
+- Evidence-connected implementation groups, changed call and condition evidence, likely test references, and explicitly unresolved context.
+- HTML-first overview with drilldown and factual simplification questions.
+
+## 0.1.0-alpha.2 candidate
 
 - Concise prioritized review overview and standalone HTML with expandable evidence.
 - Conservative production/test classification and source-level effective public visibility.

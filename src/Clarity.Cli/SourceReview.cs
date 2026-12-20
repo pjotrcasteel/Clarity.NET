@@ -69,7 +69,7 @@ internal static class SourceReview
         {
             string text = string.Join(" ", import.DescendantTokens().Select(t => t.Text));
             declarations.Add(new("import:" + Owner(import) + ":" + text, "import " + text,
-                Fingerprint(import.DescendantTokens()), null, text, Exposure.NotApplicable, null, null, import.GetLocation().GetLineSpan().StartLinePosition.Line + 1));
+                Fingerprint(import.DescendantTokens()), null, text, Exposure.NotApplicable, null, null, import.GetLocation().GetLineSpan().StartLinePosition.Line + 1, import.SpanStart));
         }
         foreach (var node in root.DescendantNodes().OfType<MemberDeclarationSyntax>())
         {
@@ -128,7 +128,7 @@ internal static class SourceReview
             var signatureTokens = signature.ToArray();
             declarations.Add(new(key, name, Fingerprint(content), Fingerprint(signatureTokens),
                 string.Join(" ", signatureTokens.Select(t => t.Text)), EffectiveExposure(node),
-                complexity, family, node.GetLocation().GetLineSpan().StartLinePosition.Line + 1));
+                complexity, family, node.GetLocation().GetLineSpan().StartLinePosition.Line + 1, node.SpanStart));
         }
     }
 

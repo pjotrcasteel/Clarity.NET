@@ -7,7 +7,7 @@ internal enum Exposure { NotApplicable, Hidden, Public, Unknown }
 internal enum Area { Production, Test, Unknown }
 
 internal sealed record Declaration(string Key, string Name, string Content, string? Signature, string SignatureText,
-    Exposure Exposure, int? Complexity, string? Family, int Line);
+    Exposure Exposure, int? Complexity, string? Family, int Line, int Start);
 
 internal sealed record Evidence(Declaration? Previous, Declaration? Current, string OldPath, string NewPath)
 {
@@ -121,6 +121,7 @@ internal sealed class FileReview(Change change, bool csharp, Area area)
 internal sealed class ReviewReport(string head, string baseline, string reference, string target, bool dirty)
 {
     internal List<FileReview> Files { get; } = [];
+    internal SemanticReview Semantics { get; set; } = new();
     internal int Incomplete => Files.Count(f => f.Warnings.Count != 0);
 
     internal static string AreaLabel(Area area) => area switch
@@ -133,7 +134,7 @@ internal sealed class ReviewReport(string head, string baseline, string referenc
     internal IEnumerable<string> Header()
     {
         yield return $"Comparison: committed HEAD {head} against merge base {baseline} (ref {reference} at {target}).";
-        yield return "Scope: C# source-level analysis; no compilation or behavioural proof. Local edits excluded.";
+        yield return "Scope: C# syntax and bounded Roslyn source binding; no project build or behavioural proof. Local edits excluded.";
         if (dirty) yield return "Warning: local changes exist and are NOT included.";
         yield return "Area classification uses paths and committed project locations; not compile-item or test discovery.";
     }
@@ -208,8 +209,10 @@ internal sealed class ReviewReport(string head, string baseline, string referenc
         Console.WriteLine("\nPossible signature changes (inference, not confirmed; verify):");
         Write(Hints().Select(s => "  " + s));
         Write(Limitations());
+        Console.WriteLine(Program.Display(Semantics.Summary));
         if (details)
         {
+            Write(Semantics.Details());
             foreach (var file in Files)
             {
                 Console.WriteLine();
@@ -230,6 +233,7 @@ internal sealed class ReviewReport(string head, string baseline, string referenc
             body{font:16px/1.5 system-ui,sans-serif;color:#233149;background:#f4f6fa;max-width:1100px;margin:2rem auto;padding:0 1rem}
             h1,h2{line-height:1.2;color:#13294b} section,details{background:#fff;border:1px solid #d5dce7;border-radius:8px;padding:1rem;margin:1rem 0}
             li{margin:.45rem 0;overflow-wrap:anywhere} summary{cursor:pointer;font-weight:600;overflow-wrap:anywhere}
+            .group{border-left:4px solid #27726b} h3{margin:.65rem 0;color:#13294b} .fact{border-top:1px solid #d5dce7;padding:.45rem 0;overflow-wrap:anywhere} .muted{color:#4b6175;font-size:.9rem}
             pre{font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6fa;padding:.8rem}
             </style></head><body><main><h1>Clarity review</h1>
             """);
@@ -240,8 +244,9 @@ internal sealed class ReviewReport(string head, string baseline, string referenc
             html.Append("</ul></section>");
         }
 
-        Section("Comparison", Header());
         Section("Summary — " + Counts(), Areas());
+        Semantics.WriteHtml(html, Escape);
+        Section("Comparison", Header());
         Section("Review priorities (factual signals, ordered by heuristic)", Priorities());
         Section("Possible signature changes (inference, not confirmed; verify)", Hints());
         Section("Limitations", Limitations());

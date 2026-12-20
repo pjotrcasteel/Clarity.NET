@@ -1,5 +1,6 @@
 """Synthetic owner workflow: no real product, employer or repository data."""
 import pathlib
+import html as html_parser
 import subprocess
 import sys
 import tempfile
@@ -24,8 +25,8 @@ with tempfile.TemporaryDirectory() as temp:
     call(repo, "git", "config", "user.name", "Synthetic Fixture")
     call(repo, "git", "config", "user.email", "fixture@example.invalid")
     call(repo, "git", "config", "core.autocrlf", "false")
-    put(repo, "Acme.Runtime/Application/Session.cs", "public class Session { public void Start() {} }")
-    put(repo, "Acme.Runtime/Transactions/Transaction.cs", "public class Transaction { public void Release() {} }")
+    put(repo, "Acme.Runtime/Application/Session.cs", "public class Session { private Coordinator coordinator = new Coordinator(1); public void Start() => coordinator.Begin(true, false, false); }")
+    put(repo, "Acme.Runtime/Transactions/Transaction.cs", "public class Transaction { private Coordinator coordinator = new Coordinator(1); public void Release() => coordinator.Commit(true, false); }")
     put(repo, "Acme.Runtime/Transactions/Coordinator.cs", """internal class Coordinator {
     public Coordinator(int id) {}
     public void Begin(bool x, bool y, bool z) { if (x) {}; if (y) {}; if (z) {}; }
@@ -33,25 +34,25 @@ with tempfile.TemporaryDirectory() as temp:
     public void Overload(int x) {}
     public void Overload(string x) {}
 }""")
-    put(repo, "Acme.Runtime.Tests/TransactionTests.cs", "public class TransactionTests { public void Helper() {} public void Fake() {} }")
+    put(repo, "Acme.Runtime.Tests/TransactionTests.cs", "public class TransactionTests { public void Helper() { new Session().Start(); } public void Fake() { new Transaction().Release(); } public void Existing() { new Transaction().Release(); } }")
     put(repo, "Acme.Runtime/Acme.Runtime.csproj", "<Project/>")
-    put(repo, "Acme.Runtime.Tests/Acme.Runtime.Tests.csproj", "<Project/>")
+    put(repo, "Acme.Runtime.Tests/Acme.Runtime.Tests.csproj", '<Project><ItemGroup><ProjectReference Include="../Acme.Runtime/Acme.Runtime.csproj" /></ItemGroup></Project>')
     commit(repo, "Baseline")
     call(repo, "git", "switch", "-c", "experiment")
-    put(repo, "Acme.Runtime/Application/Session.cs", "public class Session { public void Start() {} public void BeginRoot() {} }")
-    put(repo, "Acme.Runtime/Transactions/Transaction.cs", "public class Transaction { public void Release() { int x = 1; } public object GetHandle() => new object(); }")
+    put(repo, "Acme.Runtime/Application/Session.cs", "public class Session { private Coordinator coordinator = new Coordinator(1, true); public void Start() => coordinator.Begin(true, false, false, false); public void BeginRoot() => coordinator.Begin(true, false, false, true); }")
+    put(repo, "Acme.Runtime/Transactions/Transaction.cs", "public class Transaction { private Coordinator coordinator = new Coordinator(1, true); public void Release() { coordinator.Commit(true, false); } public object GetHandle() => new object(); }")
     put(repo, "Acme.Runtime/Transactions/Coordinator.cs", """internal class Coordinator {
     private bool rollbackOnly;
     private bool confirmation;
     public Coordinator(int id, bool independent) {}
     public void Begin(bool x, bool y, bool z, bool independent) { if (x && y) {}; if (y || z) {}; if (z && independent) {}; }
-    public void Commit(bool x, bool y) { if (x && y) {}; if (y || x) {}; }
+    public void Commit(bool x, bool y) { if (x && y) { rollbackOnly = true; }; if (y || x) { DisposeResource(); confirmation = true; }; }
     private void DisposeResource() {}
     public void Overload(long x) {}
     public void Overload(string x) {}
 }""")
-    put(repo, "Acme.Runtime.Tests/TransactionTests.cs", "public class TransactionTests { public void Helper() { int x=1; } public void Fake() { int x=2; } " +
-        " ".join(f"public void Scenario{i}() {{}}" for i in range(1, 8)) + " }")
+    put(repo, "Acme.Runtime.Tests/TransactionTests.cs", "public class TransactionTests { public void Helper() { new Session().BeginRoot(); } public void Fake() { new Transaction().GetHandle(); } public void Existing() { new Transaction().Release(); } " +
+        " ".join(f"public void Scenario{i}() {{ new Session().BeginRoot(); new Transaction().Release(); }}" for i in range(1, 8)) + " }")
     put(repo, "Acme.Runtime/Acme.Runtime.csproj", "<Project><PropertyGroup/></Project>")
     put(repo, "README.md", "Example change")
     commit(repo, "Transaction-shaped change")
@@ -70,6 +71,11 @@ with tempfile.TemporaryDirectory() as temp:
     assert "Coordinator.Overload" not in summary and "Scenario" not in summary and "0 -> 1" not in summary, summary
     report = html.read_text(encoding="utf-8")
     assert "Scenario7" in report and "Coordinator.Overload" in report and "Method complexity proxy: 1 -&gt; 1 (0)" in report
+    decoded = html_parser.unescape(report)
+    assert "Implementation groups" in decoded and "After call: BeginRoot → Begin" in decoded, report
+    assert "Condition syntax in Commit" in report and "DisposeResource" in report, report
+    assert "Associated likely test callers (reference, not execution)" in report and "Scenario1" in report and "Existing" in report, report
+    assert "Expand source evidence" in report and "Semantic context and unresolved coverage" in report, report
     assert "Coordinator.Coordinator(int)" in report and "Coordinator.Coordinator(int, bool)" in report
     print(f"Transaction fixture passed; summary has {len(summary.splitlines())} lines; HTML has {len(report)} characters.")
     if len(sys.argv) > 3:

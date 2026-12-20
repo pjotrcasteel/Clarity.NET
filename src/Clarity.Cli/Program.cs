@@ -74,6 +74,7 @@ internal static class Program
                 }
             }
 
+            report.Semantics = SemanticReview.Analyze(report.Files, bases[0], head);
             report.WriteTerminal(details);
             if (htmlPath is not null)
             {
@@ -92,6 +93,8 @@ internal static class Program
     static bool IsCsharp(string path) => path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase);
     internal static string Display(string text) => string.Concat(text.Select(c => char.IsControl(c) ? $"\\u{(int)c:x4}" : c.ToString()));
 }
+
+internal sealed record TreeFile(string Path, string Mode, string Blob);
 
 internal sealed record Change(string Status, string OldMode, string NewMode, string OldBlob, string NewBlob, string OldPath, string NewPath);
 
@@ -112,6 +115,20 @@ internal static class Git
         if (process.ExitCode != 0)
             throw new InvalidOperationException($"git {args[0]} failed: {error.Result.Trim()}");
         return output.ToArray();
+    }
+
+    internal static List<TreeFile> Tree(string revision)
+    {
+        var result = new List<TreeFile>();
+        foreach (var record in Text("ls-tree", "-r", "--full-tree", "-z", revision, "--").Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int tab = record.IndexOf('\t');
+            if (tab < 0) throw new InvalidOperationException("Unexpected Git tree record.");
+            string[] fields = record[..tab].Split(' ');
+            if (fields.Length != 3) throw new InvalidOperationException("Unexpected Git tree metadata.");
+            if (fields[1] == "blob") result.Add(new(record[(tab + 1)..], fields[0], fields[2]));
+        }
+        return result;
     }
 
     internal static string[] ProjectFiles(string revision) =>

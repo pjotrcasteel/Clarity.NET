@@ -18,7 +18,7 @@ def run(*args):
 
 run("dotnet", "pack", "src/Clarity.Cli", "-c", "Release", "-o", str(packages),
     "-p:RepositoryCommit=" + revision, "-p:SourceRevisionId=" + revision)
-package = packages / "Clarity.Cli.0.1.0-alpha.2.nupkg"
+package = packages / "Clarity.Cli.0.1.0-alpha.3.nupkg"
 digest = hashlib.sha256(package.read_bytes()).hexdigest()
 (packages / "SHA256SUMS.txt").write_text(f"{digest}  {package.name}\n", encoding="utf-8")
 (packages / "REVISION.txt").write_text(revision + "\n", encoding="utf-8")
@@ -26,10 +26,11 @@ with tempfile.TemporaryDirectory() as tmp:
     location = pathlib.Path(tmp)
     config = location / "NuGet.Config"
     config.write_text("<configuration><packageSources><clear/></packageSources></configuration>", encoding="utf-8")
-    run("dotnet", "tool", "install", "Clarity.Cli", "--version", "0.1.0-alpha.2", "--tool-path", str(location),
+    run("dotnet", "tool", "install", "Clarity.Cli", "--version", "0.1.0-alpha.3", "--tool-path", str(location),
         "--configfile", str(config), "--add-source", str(packages))
     tool = location / ("clarity.exe" if sys.platform == "win32" else "clarity")
     run(sys.executable, str(root / "tests" / "smoke.py"), str(tool))
-    run(sys.executable, str(root / "tests" / "transaction_fixture.py"), str(tool))
+    run(sys.executable, str(root / "tests" / "semantic_fixture.py"), str(tool))
+    run(sys.executable, str(root / "tests" / "transaction_fixture.py"), str(tool), str(packages / "preview"))
     run("dotnet", "tool", "uninstall", "Clarity.Cli", "--tool-path", str(location))
 print(f"Candidate revision: {revision}\nSHA-256: {digest}")

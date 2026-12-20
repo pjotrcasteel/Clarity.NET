@@ -23,6 +23,15 @@ jobs:
       - name: Pack, install and test
         shell: bash
         run: python tests/candidate.py "$(git rev-parse HEAD)"
+      - name: Render sanitized HTML preview (if Chrome available)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          if command -v google-chrome >/dev/null; then
+            google-chrome --headless --disable-gpu --no-sandbox --window-size=1280,1600 --screenshot="$PWD/artifacts/packages/preview/clarity-review.png" "file://$PWD/artifacts/packages/preview/clarity-review.html" || echo "Preview screenshot unavailable"
+          else
+            echo "Chrome unavailable"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: clarity-candidate-${{ matrix.os }}
